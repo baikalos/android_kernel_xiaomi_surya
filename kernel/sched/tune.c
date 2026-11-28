@@ -475,22 +475,6 @@ int schedtune_cpu_boost(int cpu)
 	return bg->boost_max;
 }
 
-static inline int schedtune_adj_ta(struct schedtune *st, struct task_struct *p)
-{
-	char name_buf[NAME_MAX + 1];
-	int adj = p->signal->oom_score_adj;
-
-	if (p->flags & PF_KTHREAD)
-		return 0;
-
-	cgroup_name(st->css.cgroup, name_buf, sizeof(name_buf));
-	if (!strncmp(name_buf, "top-app", strlen("top-app"))) {
-		return adj == 0 ? 10 : 1;
-	}
-
-	return 0;
-}
-
 int schedtune_task_boost(struct task_struct *p)
 {
 	struct schedtune *st;
@@ -502,7 +486,7 @@ int schedtune_task_boost(struct task_struct *p)
 	/* Get task boost value */
 	rcu_read_lock();
 	st = task_schedtune(p);
-	task_boost = max(st->boost, schedtune_adj_ta(st, p));
+	task_boost = st->boost;
 	rcu_read_unlock();
 
 	return task_boost;
@@ -521,7 +505,7 @@ int schedtune_task_boost_rcu_locked(struct task_struct *p)
 
 	/* Get task boost value */
 	st = task_schedtune(p);
-	task_boost = max(st->boost, schedtune_adj_ta(st, p));
+	task_boost = st->boost;
 
 	return task_boost;
 }
@@ -684,25 +668,25 @@ static int prefer_high_cap_write(struct cgroup_subsys_state *css,
 	return 0;
 }
 
-#ifdef CONFIG_STUNE_ASSIST
 static int boost_write_wrapper(struct cgroup_subsys_state *css,
 			       struct cftype *cft, s64 boost)
 {
+#ifdef CONFIG_STUNE_ASSIST
 	if (task_is_blocklisted(current))
 		return 0;
-
+#endif
 	return boost_write(css, cft, boost);
 }
 
 static int prefer_idle_write_wrapper(struct cgroup_subsys_state *css,
 				     struct cftype *cft, u64 prefer_idle)
 {
+#ifdef CONFIG_STUNE_ASSIST
 	if (task_is_blocklisted(current))
 		return 0;
-
+#endif
 	return prefer_idle_write(css, cft, prefer_idle);
 }
-#endif
 
 static struct cftype files[] = {
 #ifdef CONFIG_SCHED_WALT

@@ -64,6 +64,11 @@ static atomic_t switch_mode = ATOMIC_INIT(-1);
 static atomic_t temp_state = ATOMIC_INIT(0);
 static char boost_buf[128];
 
+int get_sconfig(void) 
+{ 
+    return atomic_read(&switch_mode); 
+}
+
 /*
  * Governor section: set of functions to handle thermal governors
  *

@@ -439,12 +439,12 @@ static void cpufreq_list_transition_notifiers(void)
 {
 	struct notifier_block *nb;
 
-	pr_info("Registered transition notifiers:\n");
+	pr_debug("Registered transition notifiers:\n");
 
 	mutex_lock(&cpufreq_transition_notifier_list.mutex);
 
 	for (nb = cpufreq_transition_notifier_list.head; nb; nb = nb->next)
-		pr_info("%pF\n", nb->notifier_call);
+		pr_debug("%pF\n", nb->notifier_call);
 
 	mutex_unlock(&cpufreq_transition_notifier_list.mutex);
 }
@@ -696,10 +696,6 @@ static ssize_t store_##file_name					\
 	int ret, temp;							\
 	struct cpufreq_policy new_policy;				\
 									\
-	if ((&policy->object == &policy->min) ||                        \
-	    (&policy->object == &policy->max))				\
-		return count;						\
-									\
 	memcpy(&new_policy, policy, sizeof(*policy));			\
 	new_policy.min = policy->user_policy.min;			\
 	new_policy.max = policy->user_policy.max;			\
@@ -710,10 +706,6 @@ static ssize_t store_##file_name					\
 	ret = sscanf(buf, "%u", &new_policy.object);			\
 	if (ret != 1)							\
 		return -EINVAL;						\
-									\
-	if (&new_policy.object == &new_policy.max)			\
-		if (new_policy.object < new_policy.min)			\
-			new_policy.object = new_policy.min;		\
 									\
 	temp = new_policy.object;					\
 	ret = cpufreq_set_policy(policy, &new_policy);		\
@@ -764,13 +756,6 @@ static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
 	int ret;
 	char	str_governor[16];
 	struct cpufreq_policy new_policy;
-
-	/*
-	 * Force the LITTLE CPU cluster to use the default govenor (performance)
-	 * because keeping it at its maximum frequency is best.
-	 */
-	if (cpumask_test_cpu(policy->cpu, cpu_lp_mask))
-		return count;
 
 	memcpy(&new_policy, policy, sizeof(*policy));
 
@@ -2287,9 +2272,6 @@ static int cpufreq_set_policy(struct cpufreq_policy *policy,
 
 	trace_cpu_frequency_limits(policy->max, policy->min, policy->cpu);
 
-	arch_set_min_freq_scale(policy->related_cpus, policy->min,
-				policy->cpuinfo.max_freq);
-
 	policy->cached_target_freq = UINT_MAX;
 
 	pr_debug("new min and max freqs are %u - %u kHz\n",
@@ -2637,7 +2619,7 @@ int cpufreq_register_driver(struct cpufreq_driver *driver_data)
 	hp_online = ret;
 	ret = 0;
 
-	pr_info("driver %s up and running\n", driver_data->name);
+	pr_debug("driver %s up and running\n", driver_data->name);
 	goto out;
 
 err_if_unreg:
@@ -2669,7 +2651,7 @@ int cpufreq_unregister_driver(struct cpufreq_driver *driver)
 	if (!cpufreq_driver || (driver != cpufreq_driver))
 		return -EINVAL;
 
-	pr_info("unregistering driver %s\n", driver->name);
+	pr_debug("unregistering driver %s\n", driver->name);
 
 	/* Protect against concurrent cpu hotplug */
 	cpus_read_lock();
